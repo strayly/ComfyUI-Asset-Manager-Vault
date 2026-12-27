@@ -654,6 +654,22 @@ def _cmd_for_cli(body, info, cfg, exe):
         for x in body["global_refs"]:
             if isinstance(x, str) and x:
                 cmd += ["--ref", x]
+    # serve 请求转 CLI 时补齐参考片段与常用采样参数
+    for src, flag in (("extend_clip", "--extend"), ("dub_video", "--dub")):
+        v = str(body.get(src) or "").strip()
+        if v:
+            cmd += [flag, v]
+    for k, flag in (("steps", "--steps"), ("crf", "--crf")):
+        if body.get(k) not in (None, ""):
+            try:
+                cmd += [flag, str(int(body[k]))]
+            except (TypeError, ValueError):
+                pass
+    if body.get("cfg") not in (None, ""):
+        try:
+            cmd += ["--cfg", str(float(body["cfg"]))]
+        except (TypeError, ValueError):
+            pass
     cmd += ["-o", str(info["out"])]
     env = dict(os.environ)
     if cfg["modelsDir"]:
@@ -661,28 +677,65 @@ def _cmd_for_cli(body, info, cfg, exe):
     return cmd, env
 
 
+def _has_ref_media(p):
+    """请求是否携带图片/视频参考（0.6.1 serve 已知回归 bug 的触发条件）。"""
+    return bool(p.get("refs") or p.get("first_frame") or p.get("last_frame")
+                or p.get("extend") or p.get("dub"))
+
+
+def _shots_body_from_payload(body, p):
+    """把单镜头 serve 请求转成 shots CLI 请求，用于绕开 0.6.1 serve 参考图缺陷。"""
+    shot = {"prompt": p.get("prompt") or "", "seconds": (p.get("frames") or 120) / 24.0}
+    if p.get("seed") is not None:
+        shot["seed"] = p["seed"]
+    if p.get("refs"):
+        shot["refs"] = list(p["refs"])
+    for k in ("first_frame", "last_frame"):
+        if p.get(k):
+            shot[k] = p[k]
+    if p.get("refmod"):
+        shot["refmod"] = p["refmod"]
+    out = dict(body)
+    out["shots"] = [shot]
+    out["global_refs"] = []
+    return out
+
+
 def submit(state, body, archive_dir, thumbs_dir, state_saver):
     """提交视频生成任务（serve 或 CLI 长视频），后台等待并归档。"""
     global _cli_proc
+    cfg = _cfg(state)
     d = detect(state)
     sub = str(body.get("video_submode") or "standard")
     if sub == "shots":
         return _submit_cli(state, body, archive_dir, thumbs_dir, state_saver, d)
-    if not d["running"]:
-        r = ensure_server(state)
-        if not r.get("ok"):
-            return {"ok": False, "needTela": True, "error": r.get("error") or "tela 引擎未启动"}
-        d = detect(state)
-    if not d["running"]:
-        return {"ok": False, "needTela": True, "error": "tela 引擎未就绪"}
-    if d["busy"]:
-        return {"ok": False, "busy": True, "error": "tela 正在生成视频，请等待完成或点击「停止生成」"}
     p = _serve_payload(body)
     if not (p["prompt"] or p.get("refs")):
         return {"ok": False, "error": "请填写视频描述或提供参考素材"}
-    r = _post(d["base"], "/v1/videos", p, timeout=60.0)
-    if not r.get("id"):
-        return {"ok": False, "error": r.get("error") or "tela 拒绝生成任务"}
+    # tela 0.6.1 serve 带任意图/视频参考会触发官方回归 #562（cannot upgrade shared ledger gate）
+    # 该缺陷只影响 serve，tela render CLI 不受影响；自动切到 CLI 通道。
+    ver = _local_engine_version(cfg["installDir"])
+    need_cli = _has_ref_media(p) and ver == "0.6.1"
+    if not need_cli:
+        if not d["running"]:
+            r = ensure_server(state)
+            if not r.get("ok"):
+                return {"ok": False, "needTela": True, "error": r.get("error") or "tela 引擎未启动"}
+            d = detect(state)
+        if not d["running"]:
+            return {"ok": False, "needTela": True, "error": "tela 引擎未就绪"}
+        if d["busy"]:
+            return {"ok": False, "busy": True, "error": "tela 正在生成视频，请等待完成或点击「停止生成」"}
+        r = _post(d["base"], "/v1/videos", p, timeout=60.0)
+        if not r.get("id"):
+            if _has_ref_media(p) and "shared ledger gate" in str(r.get("error") or ""):
+                need_cli = True
+            else:
+                return {"ok": False, "error": r.get("error") or "tela 拒绝生成任务"}
+    if need_cli:
+        return _submit_cli(state, _shots_body_from_payload(body, p),
+                           archive_dir, thumbs_dir, state_saver, d)
+    tid = str(r["id"])
     tid = str(r["id"])
     base = d["base"]
     with _lock:
@@ -777,7 +830,9 @@ def _submit_cli(state, body, archive_dir, thumbs_dir, state_saver, d):
     with _lock:
         _PVIDEO_STATE.update(running=True, taskId=tid, phase="queued", mode="cli", error="",
                              assetIds=[], elapsed=0, progress=0, stopRequested=False, finishedAt=0,
-                             title=(body.get("prompt") or "长视频视频")[:60])
+                             title=(body.get("prompt") or " / ".join(
+                                 str(s.get("prompt") or "").strip() for s in (body.get("shots") or [])
+                                 if str(s.get("prompt") or "").strip()) or "长视频视频")[:60])
 
     def watcher():
         t0 = time.time()
@@ -809,8 +864,11 @@ def _submit_cli(state, body, archive_dir, thumbs_dir, state_saver, d):
                 _PVIDEO_STATE["phase"] = "archiving"
             prompt = " / ".join(str(s.get("prompt") or "").strip() for s in (body.get("shots") or [])
                                if str(s.get("prompt") or "").strip())
+            payload = _serve_payload(body)
+            if not payload.get("prompt"):
+                payload["prompt"] = prompt
             st = state_saver(lambda s: _archive(s, info["out"], {"id": tid, "prompt": prompt},
-                                                _serve_payload(body), archive_dir, thumbs_dir))
+                                                payload, archive_dir, thumbs_dir))
             job_tag = info["shots_file"].stem.split("_")[0]
             try:
                 for f in (HERE / "data" / "tela_jobs").glob(job_tag + "_*"):
