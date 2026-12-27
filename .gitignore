@@ -1,0 +1,22 @@
+# Runtime / local data
+.workbuddy/
+asset-vault/data/
+asset-vault/dist/
+**/__pycache__/
+*.py[cod]
+*.log
+*.part
+*.avtmp
+*.avcomp
+*.map
+
+# Local machine config / secrets
+.env
+.env.*
+*.pem
+*.key
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
