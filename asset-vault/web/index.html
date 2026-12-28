@@ -2438,7 +2438,7 @@ const VT_TOOLS=[
   {id:"vt-split",key:"split",icon:"flow",label:"视频切分",desc:"按秒 / 段数 / 时间点 / 帧数切分，输出自动归档并建索引"},
   {id:"vt-upscale",key:"upscale",icon:"spark",label:"高清放大",desc:"RelayVSR X2 / RealESRGAN / UltraSharp，参考本机视频优化管线"},
   {id:"vt-facerefine",key:"facerefine",icon:"eye",label:"人脸修复",desc:"SAM3 追踪 + 6 格参考锁脸 + VOSR2 超分 + H3FaceStitch 缝回"},
-  {id:"vt-bridge",key:"bridge",icon:"plug",label:"视频桥接",desc:"ComfyUI + MieTela Ref2VA 节点（底层 MiniMax-H3 / Tela 模型），基于 Tela桥接_双钉版 工作流"}
+  {id:"vt-bridge",key:"bridge",icon:"plug",label:"视频桥接",desc:"ComfyUI MieTela 节点调用 tela.exe CLI（0.5.20），基于 Tela桥接_双钉版 工作流"}
 ];
 let vtStatus={},vtPoll=null,vtLastResult=[],vtDlStatus={},vtTool="vt-split",vtFormState={};
 function vtCur(){return VT_TOOLS.find(t=>t.id===vtTool)||VT_TOOLS[0]}
