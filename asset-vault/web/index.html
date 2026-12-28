@@ -152,9 +152,9 @@ tr:hover td{background:#fafbff;cursor:pointer}
 .drawer-head .title{font-weight:700;font-size:14px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drawer-body{flex:1;overflow-y:auto;padding:16px}
 .drawer-foot{padding:10px 16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;flex:none;background:var(--panel-2)}
-.df-row{display:flex;gap:6px;align-items:center}
+.df-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.df-row .btn{flex:none}
 .df-row .btn.ico{width:32px;padding:0;justify-content:center;flex:none}
-.df-row .btn.role-btn{flex:1;min-width:0;padding:0 8px;justify-content:center;font-size:11.5px}
 .d-preview{height:190px;border-radius:var(--r);overflow:hidden;background:#eef0f5;display:flex;align-items:center;justify-content:center;margin-bottom:14px;border:1px solid var(--border)}
 .d-preview img{width:100%;height:100%;object-fit:contain;background:#f3f4f6}
 .d-preview .ph{text-align:center;color:#fff}
@@ -802,7 +802,18 @@ async function pollRemoteState(){
         S.filters=ui.filters;S.sort=ui.sort;S.view=ui.view;S.smart=ui.smart;
         activeNav=nav;openAssetId=openId;editingPromptId=editing;
         cacheLocal();
-        renderAll();
+        // 表单页不重建 DOM，避免轮询把正在填写的提示词/路径清空
+        const formView=NAV.find(n=>n.id===activeNav)?.type==="vtools"||["gen-image","gen-video"].includes(activeNav);
+        if(formView){
+          const lib=LIB();
+          $$("#nav .nav-item").forEach(b=>{
+            const n=NAV.find(x=>x.id===b.dataset.nav),c=n?navCount(n,lib):"";
+            const el=b.querySelector(".count");
+            if(c===""){if(el)el.remove()}
+            else if(el)el.textContent=c;
+            else b.insertAdjacentHTML("beforeend",`<span class="count">${c}</span>`);
+          });
+        }else renderAll();
         if(activeNav==="comfy"||activeNav==="tela")loadSvcStatus();
       }
     }
@@ -1658,22 +1669,15 @@ function renderDrawer(){
     ${depCheck.length?`<div class="sec"><div class="sec-title">工作流依赖节点</div>
       ${depCheck.map(d=>`<div style="display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #f1f3f7;font-size:11.5px"><span class="badge ${d.hit?"ok":"warn"}">${d.hit?"已拥有":"缺失"}</span><span class="mono">${esc(d.node)}.${esc(d.field)}</span><span style="margin-left:auto;font-weight:600">${esc(d.value)}</span>${d.weight?`<span class="tag">w=${d.weight}</span>`:""}</div>`).join("")}
     </div>`:""}
-    <div class="sec"><div class="sec-title">版本时间线 <span class="spacer"></span><button class="btn sm" id="btnAddVer">${icon("plus","sm")}新增版本</button></div>
-      ${(a.versions||[]).length?`<div class="timeline">${a.versions.map(v=>`<div class="tl-item"><div class="tl-h">${esc(v.label)} <span style="font-weight:400;color:var(--soft)">· ${fmtSize(v.size)}</span></div><div class="tl-s">${fmtDate(v.changedAt)}</div><div class="tl-n">${esc(v.changelog||"")}</div></div>`).join("")}</div>`:`<div style="font-size:11.5px;color:var(--soft)">暂无版本记录，当前为初始文件</div>`}
-    </div>
     <div class="sec"><div class="sec-title">关联提示词 <span class="spacer"></span><button class="btn sm" id="btnLinkPrompt">${icon("plus","sm")}关联</button></div>
       ${S.prompts.filter(p=>(p.linked||[]).some(x=>x===a.name||x===a.id)).map(p=>`<div style="padding:6px 8px;background:var(--panel-2);border:1px solid var(--border);border-radius:6px;margin-bottom:5px;font-size:11.5px">${esc(p.title)}</div>`).join("")||`<div style="font-size:11.5px;color:var(--soft)">尚未关联提示词</div>`}
     </div>`;
   $("#dFoot").innerHTML=`<div class="df-row">
-      <button class="btn ico" id="dCopyPath" title="复制主路径">${icon("copy","sm")}</button>
-      <button class="btn ico" id="dOpen" title="打开原文件">${icon("eye","sm")}</button>
+      <button class="btn" id="dCopyPrompt" title="复制提示词">${icon("copy","sm")}复制提示词</button>
       <button class="btn ico" id="dReveal" title="在资源管理器中显示">${icon("folder","sm")}</button>
-      <button class="btn role-btn ${hasRole(a,"reference")?"primary":""}" id="dAsRef">${icon("image","sm")}${hasRole(a,"reference")?"已是参考":"设为参考"}</button>
-      <button class="btn role-btn ${hasRole(a,"output")?"primary":""}" id="dAsOut">${icon("spark","sm")}${hasRole(a,"output")?"已是输出":"设为输出"}</button>
-      <button class="btn ico" id="dSend" title="送入 ComfyUI">${icon("send","sm")}</button>
-    </div>
-    <div class="df-row"><button class="btn" id="dMove" style="flex:1;justify-content:center">${icon("folder","sm")}移动这份文件到…</button>
-      <button class="btn danger" id="dDel" style="flex:1;justify-content:center">${icon("trash","sm")}删除当前文件（移入回收站）</button></div>`;
+      <button class="btn" id="dMove" title="移动这份文件到…">${icon("folder","sm")}移动</button>
+      <button class="btn danger" id="dDel" title="删除当前文件（移入回收站）" style="flex:1;min-width:0;justify-content:center">${icon("trash","sm")}删除</button>
+    </div>`;
   $("#dNotes").onchange=e=>{a.notes=e.target.value;save();toast("备注已保存","ok")};
   $("#tagWrap").onclick=e=>{const q=e.target.closest("[data-quicktag]");if(q){const t=q.dataset.quicktag;a.tags=a.tags||[];if(a.tags.includes(t))a.tags=a.tags.filter(x=>x!==t);else a.tags.push(t);save();renderDrawer();renderNav();return}
     const t=e.target.closest("[data-deltag]");if(t){a.tags=a.tags.filter(x=>x!==t.dataset.deltag);save();renderDrawer();renderNav()}};
@@ -1693,15 +1697,12 @@ function renderDrawer(){
   $$("[data-role]").forEach(b=>b.onclick=()=>toggleRole(a,b.dataset.role));
   $("#btnAddLoc").onclick=()=>modalAddLoc(a);
   $("#btnSetParent").onclick=()=>modalSetParent(a);
-  $("#btnAddVer").onclick=()=>modalVersion(a);
   $("#btnLinkPrompt").onclick=()=>modalLinkPrompt(a);
-  $("#dCopyPath").onclick=()=>copy(a.path,"路径已复制");
-  $("#dOpen").onclick=()=>apiOpen({id:a.id});
+  $("#dCopyPrompt").onclick=()=>{
+    const p=a.generation?.prompt||S.prompts.find(x=>(x.linked||[]).some(l=>l===a.name||l===a.id))?.positive||"";
+    if(p)copy(p,"提示词已复制");else toast("该资产暂无提示词","err");
+  };
   $("#dReveal").onclick=()=>apiOpen({id:a.id,reveal:true});
-  $("#dSend").title="送入 ComfyUI";
-  $("#dAsRef").onclick=()=>toggleRole(a,"reference");
-  $("#dAsOut").onclick=()=>toggleRole(a,"output");
-  $("#dSend").onclick=()=>sendToComfy(a);
   $("#dMove").onclick=()=>{const p=assetCurrentPath(a);if(p)modalMovePaths([p],"移动文件 · "+a.name)};
   $("#dDel").onclick=()=>modalDeleteConfirm([{id:a.id,name:a.name,paths:[assetCurrentPath(a)].filter(Boolean),allPaths:assetFilePaths(a)}],
     (delPaths)=>{applyPathDeletion([{id:a.id}],delPaths);closeDrawer();renderAfterDelete()},
@@ -2170,14 +2171,11 @@ function modalGenHelper(mode){
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
       <div class="field" style="flex:1;min-width:120px;margin:0"><label>画风</label><select class="sel" id="ghStyle"><option>写实电影</option></select></div>
       ${sheet?`<div class="field" style="width:110px;margin:0"><label>视图数</label><select class="sel" id="ghViews"><option value="3">三视图</option><option value="4">四视图</option></select></div>`:""}
-      <div class="field" style="flex:1;min-width:170px;margin:0"><label>提示词引擎</label><select class="sel" id="ghEngine">
-        <option value="local">本地模型 · Qwen3.5-9B</option><option value="offline">离线结构化引擎</option></select></div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
       <button class="btn sm primary" id="ghRun">${icon("spark","sm")}生成提示词</button>
-      <button class="btn sm" id="ghLocalBtn" style="display:none">启动本地模型</button>
-      <span class="hint-inline" id="ghStatus">正在检测本地模型…</span></div>
-    <div class="field"><label>结果（可直接修改）</label><textarea class="textarea" id="ghOut" style="min-height:130px" placeholder="点「生成提示词」后显示…"></textarea></div>
+      <span class="hint-inline" id="ghStatus">模板结构化引擎 · 无需本地模型 / H3 Desktop</span></div>
+    <div class="field"><label>结果（可直接修改）</label><textarea class="textarea" id="ghOut" style="min-height:200px" placeholder="点「生成提示词」后显示…"></textarea></div>
     <div class="field"><label>负面提示词</label><textarea class="textarea neg" id="ghNeg" style="min-height:60px"></textarea></div>`,
     ()=>{const p=$("#ghOut").value.trim();if(!p){toast("请先生成提示词","err");return false}
       genForm.prompt=p;if($("#genPrompt"))$("#genPrompt").value=p;
@@ -2185,41 +2183,17 @@ function modalGenHelper(mode){
       toast("已填入生成页","ok");return true},
     "填入生成页");
   loadGenStyles().then(styles=>{const s=$("#ghStyle");if(s&&styles.length)s.innerHTML=styles.map(x=>`<option ${x==="写实电影"?"selected":""}>${esc(x)}</option>`).join("")});
-  const st=$("#ghStatus"), eng=$("#ghEngine"), lbtn=$("#ghLocalBtn");
-  let lstate=null;
-  const syncLocal=()=>{
-    const local=eng.value==="local";
-    lbtn.style.display=local&&lstate&&lstate.available&&!lstate.running?"":"none";
-    if(local&&lstate)st.textContent=lstate.running?("✓ 本地模型已就绪 · "+(lstate.loadedModel||"Qwen3.5-9B")):(lstate.available?"本地模型未启动（点「启动本地模型」，或生成时自动启动）":"未检测到 models/LLM/*.gguf，将使用离线引擎");
-    else if(!local)st.textContent="离线结构化引擎 · 无需加载模型";
-  };
-  eng.onchange=syncLocal;
-  lbtn.onclick=async()=>{
-    lbtn.disabled=true;st.textContent="正在加载本地 9B 模型（约 8-20 秒）…";
-    try{
-      const j=await apiPost("/api/llm/start",{});
-      lstate=j.detect||lstate;
-      st.textContent=j.ok?"✓ 本地模型已就绪":"✕ "+(j.error||"启动失败");
-      if(!j.ok)toast(j.error||"启动失败","err");
-    }catch(e){st.textContent="✕ "+e.message}
-    lbtn.disabled=false;syncLocal();
-  };
-  (async()=>{try{lstate=await (await fetch("/api/llm/status")).json();
-    if(!lstate.available){eng.value="offline";eng.querySelector('option[value="local"]').disabled=true}
-    syncLocal();
-  }catch(e){st.textContent="本地模型检测失败，使用离线引擎";eng.value="offline"}})();
+  const st=$("#ghStatus");
   $("#ghRun").onclick=async()=>{
     const text=$("#ghInput").value.trim();if(!text){toast("请先填写描述","err");return}
-    const useLocal=eng.value==="local";
-    st.textContent=useLocal?"本地模型生成中（首次会自动加载模型）…":"生成中…";
+    st.textContent="生成中…";
     try{
-      const body={kind:mode,text,style:$("#ghStyle").value,language:"zh",useLocal};
+      const body={kind:mode,text,style:$("#ghStyle").value,language:"zh",useLocal:false};
       if(sheet)body.views=+$("#ghViews").value;
       const j=await apiPost("/api/helper/prompt",body);
       if(!j.ok){st.textContent=j.error||"生成失败";toast(j.error||"生成失败","err");return}
-      $("#ghOut").value=j.prompt||"";$("#ghNeg").value=j.negative_prompt||"";
-      if(useLocal&&lstate)lstate=await (await fetch("/api/llm/status")).json(),syncLocal();
-      st.textContent="引擎："+(j.engine||"本地")+(j.offline?" · 离线":"");
+      $("#ghOut").value=j.prompt||"";$("#ghOut").scrollTop=0;$("#ghNeg").value=j.negative_prompt||"";
+      st.textContent="引擎："+(j.engine||"模板结构化引擎")+(j.offline?" · 离线":"");
     }catch(e){st.textContent="失败："+e.message;toast("生成失败："+e.message,"err")}
   };
 }
@@ -2464,9 +2438,9 @@ const VT_TOOLS=[
   {id:"vt-split",key:"split",icon:"flow",label:"视频切分",desc:"按秒 / 段数 / 时间点 / 帧数切分，输出自动归档并建索引"},
   {id:"vt-upscale",key:"upscale",icon:"spark",label:"高清放大",desc:"RelayVSR X2 / RealESRGAN / UltraSharp，参考本机视频优化管线"},
   {id:"vt-facerefine",key:"facerefine",icon:"eye",label:"人脸修复",desc:"SAM3 追踪 + 6 格参考锁脸 + VOSR2 超分 + H3FaceStitch 缝回"},
-  {id:"vt-bridge",key:"bridge",icon:"plug",label:"视频桥接",desc:"长视频挖洞 / 前后两段衔接，基于 Tela桥接_双钉版 工作流"}
+  {id:"vt-bridge",key:"bridge",icon:"plug",label:"视频桥接",desc:"ComfyUI + MieTela Ref2VA 节点（底层 MiniMax-H3 / Tela 模型），基于 Tela桥接_双钉版 工作流"}
 ];
-let vtStatus={},vtPoll=null,vtLastResult=[],vtDlStatus={},vtTool="vt-split";
+let vtStatus={},vtPoll=null,vtLastResult=[],vtDlStatus={},vtTool="vt-split",vtFormState={};
 function vtCur(){return VT_TOOLS.find(t=>t.id===vtTool)||VT_TOOLS[0]}
 function vtOutLabel(){return S.outputDir||"素材输出目录"}
 function vtField(label,inner,hint){return `<div class="field"><label>${label}${hint?` <span class="hint">${hint}</span>`:""}</label>${inner}</div>`}
@@ -2475,9 +2449,26 @@ function vtOptions(modality,selected){
   return `<datalist id="vtList_${modality}">`+list.map(a=>`<option value="${esc(a.path)}">${esc(a.name)}</option>`).join("")+`</datalist>`;
 }
 function vtFileField(label,inputId,kind,btnLabel,hint,optional){
-  return vtField(label,`<div style="display:flex;gap:6px"><input class="input" id="${inputId}" readonly placeholder="点击「${btnLabel}」选择本机文件">`+
-    `<button class="btn sm" id="vtPick_${inputId}" style="white-space:nowrap">${btnLabel}</button>`+
-    (optional?`<button class="btn sm" id="vtClear_${inputId}" title="清空" style="white-space:nowrap">清空</button>`:"")+`</div>`,hint);
+  return vtField(label,`<div style="display:flex;gap:5px;align-items:center"><input class="input" id="${inputId}" readonly style="min-width:0;flex:1" placeholder="点击「${btnLabel}」选择本机文件">`+
+    `<button class="btn sm" id="vtPick_${inputId}" style="white-space:nowrap;flex:none">${btnLabel}</button>`+
+    (optional?`<button class="btn sm" id="vtClear_${inputId}" title="清空" style="white-space:nowrap;flex:none">清空</button>`:"")+`</div>`,hint);
+}
+function vtSnapshot(){
+  if(!$("#vtStart"))return;
+  const vals={};
+  $$("#content [id^='vt']").forEach(el=>{
+    if(!el.id||!["INPUT","TEXTAREA","SELECT"].includes(el.tagName))return;
+    vals[el.id]=el.type==="checkbox"?el.checked:el.value;
+  });
+  vtFormState[vtCur().key]=vals;
+}
+function vtRestore(){
+  const vals=vtFormState[vtCur().key]||{};
+  Object.entries(vals).forEach(([id,v])=>{
+    const el=$("#"+id);if(!el)return;
+    if(el.type==="checkbox")el.checked=!!v;
+    else if(v!=null&&v!=="")el.value=v;
+  });
 }
 function vtBindPickers(){
   const map={vtPath:"video",vtBrVideoB:"video",vtRef:"image"};
@@ -2607,6 +2598,7 @@ function renderVtProgress(){
   $$("[data-vt-open]").forEach(el=>el.onclick=()=>{openAssetId=el.dataset.vtOpen;renderDrawer()});
 }
 function renderVideoTools(){
+  vtSnapshot();
   const t=vtCur(),d=vtStatus||{},j=d.tool||{},busy=!!j.running;
   const ready=d.ffmpeg&&d.comfy;
   const badge=(ok,label)=>`<span class="badge ${ok?"ok":"muted"}">${ok?icon("check","sm"):""} ${label}</span>`;
@@ -2633,10 +2625,10 @@ function renderVideoTools(){
       vtField("修脸提示词",`<textarea class="textarea" id="vtFrPrompt" placeholder="可选；留空沿用工作流默认提示词。填写后注入重绘节点，用于锁定身份与五官特征"></textarea>`)+
       `<label style="display:flex;gap:12px;font-size:12px;align-items:center"><span><input type="checkbox" id="vtFrDryRun"> 只演练（仅校验工作流与素材，不提交渲染）</span></label>`;
   }else{
-    form=`<div class="row2">`+
+    form=`<div class="row3">`+
       vtField("模式",`<select class="input" id="vtBrMode"><option value="long">长视频挖洞（开始/结束秒）</option><option value="two_clip">前后两段衔接（后段留空=延长）</option></select>`)+
+      vtFileField("长视频 / 前段","vtPath","video","选择视频…","必填")+
       vtFileField("后段视频","vtBrVideoB","video","选择视频…","",true)+`</div>`+
-      vtFileField("前段 / 长视频","vtPath","video","选择视频…","必填")+
       `<div class="row4">`+
       vtField("开始秒",`<input class="input" id="vtBrStart" type="number" step="0.1" value="6">`)+
       vtField("结束秒",`<input class="input" id="vtBrEnd" type="number" step="0.1" value="10">`)+
@@ -2644,7 +2636,7 @@ function renderVideoTools(){
       vtField("引导帧数",`<input class="input" id="vtBrGuide" type="number" value="5">`)+`</div>`+
       `<div class="row4">`+
       vtField("成片帧率",`<input class="input" id="vtBrFps" type="number" value="0" placeholder="0=跟随源片">`)+
-      vtField("前段倒数秒",`<input class="input" id="vtBrFrontTrim" type="number" step="0.1" value="-4.5">`)+
+      vtField("前段倒数秒",`<input class="input" id="vtBrFrontTrim" type="number" step="0.1" value="0">`)+
       vtField("后段起始秒",`<input class="input" id="vtBrBackSkip" type="number" step="0.1" value="0">`)+
       vtField("随机种子",`<input class="input" id="vtBrSeed" type="number" value="20261218">`)+`</div>`+
       `<div class="row3">`+
@@ -2672,6 +2664,8 @@ function renderVideoTools(){
     <div class="gen-card"><div class="gen-card-h"><b>最近结果</b><span class="spacer" style="flex:1"></span><span style="font-size:11px;color:var(--soft)">点击查看详情</span></div>
       <div class="gen-card-b" id="vtResults"></div></div></div>`;
   $$("[data-vt-nav]").forEach(b=>b.onclick=()=>{if(vtTool===b.dataset.vtNav)return;vtTool=b.dataset.vtNav;saveNav();renderVideoTools()});
+  vtRestore();
+  $$("#content [id^='vt']").forEach(el=>{el.addEventListener("input",vtSnapshot);el.addEventListener("change",vtSnapshot)});
   $("#vtStart").onclick=startVtJob;
   $("#vtStop").onclick=stopVtJob;
   ["#vtUpEngine","#vtFrMode"].forEach(s=>{const el=$(s);if(el)el.onchange=renderVtModelDeps});
@@ -2690,7 +2684,7 @@ function renderVtResults(){
   $$("[data-vt-open]").forEach(el=>el.onclick=()=>{openAssetId=el.dataset.vtOpen;renderDrawer()});
 }
 async function startVtJob(){
-  const t=vtCur(),body={tool:t.key,path:($("#vtPath")?.value||"").trim()};
+  const t=vtCur(),_saved=vtFormState[t.key]||{},body={tool:t.key,path:($("#vtPath")?.value||_saved.vtPath||"").trim()};
   if(!body.path){toast("请先选择源视频文件","err");return}
   if(t.key==="split"){
     const mode=$("#vtSplitMode").value,val=$("#vtSplitVal").value.trim();
@@ -2715,7 +2709,7 @@ async function startVtJob(){
     body.backSkipSeconds=+$("#vtBrBackSkip").value;body.seed=+$("#vtBrSeed").value;
     body.steps=+$("#vtBrSteps").value;body.sampler=$("#vtBrSampler").value;
     body.personaPack=($("#vtBrPersona")?.value||"").trim();
-    body.prompt=($("#vtBrPrompt")?.value||"").trim();body.dryRun=$("#vtBrDryRun").checked;
+    body.prompt=(($("#vtBrPrompt")?.value||_saved.vtBrPrompt||"")).trim();body.dryRun=$("#vtBrDryRun").checked;
   }
   const miss=vtMissingKeys();
   if(miss.length){

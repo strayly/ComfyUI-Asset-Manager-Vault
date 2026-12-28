@@ -734,7 +734,7 @@ def build_bridge_graph(body, oi, video_a, video_b=""):
             "regen_seconds": float(body.get("regenSeconds") or wv("20", 0, 4.5)),
             "guide_frames": int(body.get("guideFrames") or wv("20", 1, 12)),
             "output_fps": int(body.get("outputFps") or wv("20", 2, 0)),
-            "front_trim_seconds": float(body.get("frontTrimSeconds") if body.get("frontTrimSeconds") is not None else wv("20", 3, -4.5)),
+            "front_trim_seconds": float(body.get("frontTrimSeconds") if body.get("frontTrimSeconds") is not None else 0),
             "back_skip_seconds": float(body.get("backSkipSeconds") if body.get("backSkipSeconds") is not None else wv("20", 4, 0)),
         }}
         if video_b:
@@ -813,7 +813,7 @@ def _run_bridge(body, state, archive_dir, thumbs_dir, state_saver):
     out = _find_video_output(entry, "telabridge")
     if not out:
         raise RuntimeError("桥接完成但未找到输出视频，请检查 ComfyUI output/telabridge")
-    meta = {"prompt": str(body.get("prompt") or "")[:2000], "source": va,
+    meta = {"prompt": str(graph["7"]["inputs"].get("prompt") or "")[:2000], "source": va,
             "videoB": vb, "mode": body.get("mode") or "long", "workflow": WF_BRIDGE}
     ref = {}
     state_saver(lambda s: _archive_output(out, s, archive_dir, thumbs_dir, meta, "bridge", "视频桥接", ref))
