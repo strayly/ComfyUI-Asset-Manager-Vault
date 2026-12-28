@@ -461,7 +461,7 @@ def iter_files(root):
 def default_state():
     return {
         "assets": [], "prompts": [], "roots": [], "instances": [
-            {"id": "c1", "name": "本机 ComfyUI", "baseUrl": "http://127.0.0.1:8188", "modelsRoot": "", "outputDir": ""}
+            {"id": "c1", "name": "ComfyUI 0.5", "baseUrl": "http://127.0.0.1:8188", "modelsRoot": "", "outputDir": ""}
         ],
         "folders": [], "trash": [], "importedPromptIds": [], "comfyAuto": False, "lastComfySync": None,
         "smart": "", "view": "grid", "sort": "updated",

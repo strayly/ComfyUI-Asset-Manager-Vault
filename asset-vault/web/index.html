@@ -3128,7 +3128,7 @@ function renderComfy(){
           <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input class="input" style="width:120px;font-weight:600" value="${esc(i.name)}" data-instname="${i.id}"><input class="input" value="${esc(i.baseUrl)}" data-insturl="${i.id}" placeholder="http://127.0.0.1:8188">
           ${S.instances.length>1?`<button class="btn sm ghost" data-delin="${i.id}">${icon("trash","sm")}</button>`:""}</div>
           ${idx===0?`<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><span style="font-size:11px;color:var(--muted);white-space:nowrap">安装目录</span>
-            <input class="input" style="flex:1" value="${esc(genRoot())}" data-instroot="${i.id}" placeholder="例：E:\\soft\\ComfyUI_windows_portable\\ComfyUI"><button class="btn sm" data-rootpick="${i.id}">浏览…</button></div>`:""}
+            <input class="input" style="flex:1" value="${esc(genRoot())}" data-instroot="${i.id}" placeholder="例：E:\\soft\\ComfyUI_0500\\ComfyUI"><button class="btn sm" data-rootpick="${i.id}">浏览…</button></div>`:""}
           <div style="display:flex;gap:6px"><button class="btn sm primary" data-testin="${i.id}">${icon("plug","sm")}测试连接</button><button class="btn sm" data-discin="${i.id}">${icon("refresh","sm")}发现模型目录</button></div>
           ${i.status==="err"?`<div style="font-size:10.5px;color:var(--danger);margin-top:7px">${esc((i.lastError||"连接失败")+" · 检查 ComfyUI 是否已启动；请求由本地服务转发，无需给 ComfyUI 开 CORS")}</div>`:""}
         </div>`).join("")}
